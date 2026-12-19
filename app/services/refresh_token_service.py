@@ -131,6 +131,27 @@ def rotate_refresh_token(
 
         if result.rowcount != 1:
             db.rollback()
+
+            latest_record = (
+                db.query(RefreshToken)
+                .filter(RefreshToken.token_hash == token_hash)
+                .first()
+            )
+
+            if (
+                latest_record is not None
+                and latest_record.client_id == client_id
+                and latest_record.is_used
+            ):
+                db.query(RefreshToken).filter(
+                    RefreshToken.family_id == latest_record.family_id,
+                    RefreshToken.revoked_at.is_(None),
+                ).update(
+                    {RefreshToken.revoked_at: datetime.now(timezone.utc)},
+                    synchronize_session=False,
+                )
+                db.commit()
+
             return None
 
         new_raw_token = generate_refresh_token()
