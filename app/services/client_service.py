@@ -18,8 +18,13 @@ def validate_redirect_uris(redirect_uris: list[str]) -> None:
         raise ValueError("Duplicate redirect URIs are not allowed.")
 
     for uri in redirect_uris:
-        if not uri or uri != uri.strip():
-            raise ValueError("Invalid redirect URI.")
+        if (
+            not uri
+            or uri != uri.strip()
+            or any(char.isspace() for char in uri)
+            or "\\" in uri
+        ):
+          raise ValueError("Invalid redirect URI.")
 
         try:
             parsed = urlsplit(uri)

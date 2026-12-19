@@ -87,3 +87,23 @@ def test_redirect_uri_with_fragment_rejected():
         validate_redirect_uris([
             "https://example.com/callback#fragment"
         ])
+
+
+def test_redirect_uri_with_whitespace_rejected():
+    with pytest.raises(ValueError):
+        validate_redirect_uris(["https://example.com/call back"])
+
+
+def test_unsupported_redirect_scheme_rejected():
+    with pytest.raises(ValueError):
+        validate_redirect_uris(["ftp://example.com/callback"])
+
+
+def test_redirect_uri_with_backslash_rejected():
+    with pytest.raises(ValueError):
+        validate_redirect_uris(["https://example.com\\@evil.com/callback"])
+
+
+def test_redirect_uri_with_credentials_rejected():
+    with pytest.raises(ValueError):
+        validate_redirect_uris(["https://user:pass@example.com/callback"])
