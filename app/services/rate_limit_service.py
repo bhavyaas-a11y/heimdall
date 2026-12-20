@@ -11,37 +11,60 @@ _blocked_until = {}
 _lock = Lock()
 
 
+def _cleanup_expired_entries(now: float) -> None:
+    """Remove expired cooldowns and stale attempt histories."""
+    expired_blocks = [
+        key
+        for key, blocked_until in _blocked_until.items()
+        if now >= blocked_until
+    ]
+
+    for key in expired_blocks:
+        _blocked_until.pop(key, None)
+
+    stale_keys = []
+
+    for key, attempts in _attempts.items():
+        while attempts and now - attempts[0] > WINDOW_SECONDS:
+            attempts.popleft()
+
+        if not attempts:
+            stale_keys.append(key)
+
+    for key in stale_keys:
+        _attempts.pop(key, None)
+
+
 def is_login_blocked(username: str, ip_address: str) -> bool:
     now = time.monotonic()
+
     keys = [
         f"account:{username.strip().lower()}",
         f"ip:{ip_address}",
     ]
 
     with _lock:
-        for key in keys:
-            blocked_until = _blocked_until.get(key, 0)
+        _cleanup_expired_entries(now)
 
-            if now < blocked_until:
-                return True
-
-        return False
+        return any(
+            now < _blocked_until.get(key, 0)
+            for key in keys
+        )
 
 
 def record_failed_login(username: str, ip_address: str) -> None:
     now = time.monotonic()
+
     keys = [
         f"account:{username.strip().lower()}",
         f"ip:{ip_address}",
     ]
 
     with _lock:
+        _cleanup_expired_entries(now)
+
         for key in keys:
             attempts = _attempts[key]
-
-            while attempts and now - attempts[0] > WINDOW_SECONDS:
-                attempts.popleft()
-
             attempts.append(now)
 
             if len(attempts) >= MAX_ATTEMPTS:
