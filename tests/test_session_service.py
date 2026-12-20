@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import create_engine
@@ -5,9 +6,11 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
+from app.models.session import UserSession
 from app.models.user import User
 from app.services.session_service import (
     create_session,
+    hash_session_token,
     revoke_session,
     validate_session,
 )
@@ -54,7 +57,6 @@ def create_test_user(db):
 
 def test_create_session(db):
     user = create_test_user(db)
-
     token = create_session(db, user.id)
 
     assert token is not None
@@ -91,3 +93,61 @@ def test_revoke_invalid_session(db):
     result = revoke_session(db, "invalid-token")
 
     assert result is False
+
+
+def test_session_stores_only_token_hash(db):
+    user = create_test_user(db)
+    token = create_session(db, user.id)
+
+    session = (
+        db.query(UserSession)
+        .filter(
+            UserSession.session_token_hash == hash_session_token(token)
+        )
+        .first()
+    )
+
+    assert session is not None
+    assert session.session_token_hash != token
+
+
+def test_expired_session_is_rejected(db):
+    user = create_test_user(db)
+    token = create_session(db, user.id)
+
+    session = (
+        db.query(UserSession)
+        .filter(
+            UserSession.session_token_hash == hash_session_token(token)
+        )
+        .first()
+    )
+
+    session.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    db.commit()
+
+    assert validate_session(db, token) is None
+
+
+def test_session_expires_after_eight_hours(db):
+    user = create_test_user(db)
+    token = create_session(db, user.id)
+
+    session = (
+        db.query(UserSession)
+        .filter(
+            UserSession.session_token_hash == hash_session_token(token)
+        )
+        .first()
+    )
+
+    created_at = session.created_at
+    expires_at = session.expires_at
+
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=UTC)
+
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+
+    assert expires_at - created_at == timedelta(hours=8)
