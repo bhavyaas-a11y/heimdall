@@ -1,7 +1,7 @@
 
 import base64
 import hashlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import create_engine
@@ -9,12 +9,12 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
-from app.models.user import User
-from app.models.client import OAuthClient
 from app.models.authorization_code import AuthorizationCode
+from app.models.client import OAuthClient
+from app.models.user import User
 from app.services.oauth_service import (
-    create_authorization_code,
     consume_authorization_code,
+    create_authorization_code,
 )
 
 
@@ -151,7 +151,7 @@ def test_expired_authorization_code_is_rejected(
         .first()
     )
 
-    record.expires_at = datetime.now(timezone.utc) - timedelta(
+    record.expires_at = datetime.now(UTC) - timedelta(
         minutes=5
     )
     db.commit()

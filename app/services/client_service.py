@@ -29,7 +29,7 @@ def validate_redirect_uris(redirect_uris: list[str]) -> None:
         try:
             parsed = urlsplit(uri)
             hostname = parsed.hostname
-            parsed.port  # Accessing this validates the port.
+            _ = parsed.port  # Accessing this validates the port.
         except ValueError:
             raise ValueError("Invalid redirect URI.") from None
 
@@ -45,11 +45,12 @@ def validate_redirect_uris(redirect_uris: list[str]) -> None:
             "::1",
         }
 
-        if parsed.scheme != "https":
-            if not (parsed.scheme == "http" and is_localhost):
-                raise ValueError(
-                    "Redirect URIs must use HTTPS, except localhost."
-                )
+        if parsed.scheme != "https" and not (
+             parsed.scheme == "http" and is_localhost
+        ):
+         raise ValueError(
+        "Redirect URIs must use HTTPS, except localhost."
+    )
 
 
 def register_client(

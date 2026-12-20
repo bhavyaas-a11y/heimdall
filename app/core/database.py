@@ -4,7 +4,6 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import settings
 
-
 DATABASE_URL = settings.DATABASE_URL
 
 connect_args = {}

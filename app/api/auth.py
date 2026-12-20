@@ -11,24 +11,23 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db, get_current_user
+from app.api.dependencies import get_current_user, get_db
 from app.models.user import User
-from app.schemas.user import UserRegister, UserLogin, UserResponse
-from app.services.user_service import register_user, authenticate_user
+from app.schemas.user import UserLogin, UserRegister, UserResponse
+from app.services.rate_limit_service import (
+    clear_login_attempts,
+    is_login_blocked,
+    record_failed_login,
+)
+from app.services.refresh_token_service import (
+    revoke_refresh_tokens_for_session,
+)
 from app.services.session_service import (
     create_session,
     revoke_session,
     validate_session,
 )
-
-from app.services.refresh_token_service import (
-    revoke_refresh_tokens_for_session,
-)
-from app.services.rate_limit_service import (
-    is_login_blocked,
-    record_failed_login,
-    clear_login_attempts,
-)
+from app.services.user_service import authenticate_user, register_user
 
 router = APIRouter(
     prefix="/auth",

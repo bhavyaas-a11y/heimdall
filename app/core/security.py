@@ -1,7 +1,6 @@
 
 from pwdlib import PasswordHash
 
-
 # Use Argon2id through pwdlib's recommended configuration.
 password_hasher = PasswordHash.recommended()
 

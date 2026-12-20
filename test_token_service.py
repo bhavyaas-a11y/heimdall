@@ -1,10 +1,10 @@
 import jwt
 
 from app.services.token_service import (
-    create_access_token,
-    load_public_key,
     ALGORITHM,
     ISSUER,
+    create_access_token,
+    load_public_key,
 )
 
 token = create_access_token(

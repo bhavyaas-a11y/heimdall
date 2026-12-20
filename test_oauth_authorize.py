@@ -6,7 +6,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
-
 BASE_URL = "http://127.0.0.1:8000"
 
 CLIENT_ID = "B6nxrbADgWXZTyRybtG-3JalR25fCnn5"

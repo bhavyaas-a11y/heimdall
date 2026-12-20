@@ -1,7 +1,7 @@
 import base64
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.core.database import SessionLocal
 from app.models.authorization_code import AuthorizationCode
@@ -96,7 +96,7 @@ try:
         .first()
     )
 
-    expired_record.expires_at = datetime.now(timezone.utc) - timedelta(seconds=10)
+    expired_record.expires_at = datetime.now(UTC) - timedelta(seconds=10)
     db.commit()
 
     expired_result = consume_authorization_code(

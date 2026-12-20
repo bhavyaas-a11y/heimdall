@@ -1,12 +1,15 @@
 
 from contextlib import asynccontextmanager
-from app.api.clients import router as clients_router
+
 from fastapi import FastAPI
+
 from app.api.auth import router as auth_router
-from app.core.database import Base, engine
-from app.models import User, OAuthClient
-from app.api.oauth import router as oauth_router
+from app.api.clients import router as clients_router
 from app.api.jwks import router as jwks_router
+from app.api.oauth import router as oauth_router
+from app.core.database import Base, engine
+from app.models import OAuthClient, User  # noqa: F401
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

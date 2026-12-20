@@ -1,15 +1,14 @@
 
 import pytest
-
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
-from app.models.user import User
+from app.models.user import User  # noqa: F401
 from app.services.user_service import (
-    register_user,
     authenticate_user,
+    register_user,
 )
 
 

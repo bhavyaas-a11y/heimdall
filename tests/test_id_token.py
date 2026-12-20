@@ -1,11 +1,11 @@
 import jwt
 
 from app.services.token_service import (
+    ALGORITHM,
+    ISSUER,
     create_id_token,
     load_private_key,
     load_public_key,
-    ISSUER,
-    ALGORITHM,
 )
 
 

@@ -1,8 +1,8 @@
-from app.services.token_service import create_access_token
 from app.services.jwt_service import (
-    verify_access_token,
     TokenValidationError,
+    verify_access_token,
 )
+from app.services.token_service import create_access_token
 
 CLIENT_ID = "heimdall-test-client"
 

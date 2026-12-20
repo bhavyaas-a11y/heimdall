@@ -8,9 +8,9 @@ import httpx
 import jwt
 
 from app.services.token_service import (
-    load_public_key,
-    ISSUER,
     ALGORITHM,
+    ISSUER,
+    load_public_key,
 )
 
 BASE_URL = "http://127.0.0.1:8000"

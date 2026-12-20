@@ -1,5 +1,4 @@
 import jwt
-
 from jwt import PyJWK
 
 from app.services.token_service import (

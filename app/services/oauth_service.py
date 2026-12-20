@@ -3,13 +3,12 @@ import base64
 import hashlib
 import re
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.authorization_code import AuthorizationCode
-
 
 AUTHORIZATION_CODE_LIFETIME_SECONDS = 60
 
@@ -69,7 +68,7 @@ def create_authorization_code(
     """Create and persist a short-lived authorization code."""
 
     code = generate_authorization_code()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     authorization_code = AuthorizationCode(
         code_hash=hash_authorization_code(code),
@@ -135,7 +134,7 @@ def consume_authorization_code(
     ):
         return None
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     result = db.execute(
         update(AuthorizationCode)

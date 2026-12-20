@@ -1,12 +1,11 @@
 
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
 from app.models.session import UserSession
-
 
 SESSION_LIFETIME_HOURS = 8
 
@@ -25,7 +24,7 @@ def create_session(
     token = secrets.token_urlsafe(32)
     token_hash = hash_session_token(token)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     session = UserSession(
         user_id=user_id,
@@ -61,12 +60,12 @@ def validate_session(
     if session is None or session.revoked_at is not None:
         return None
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires_at = session.expires_at
 
     # SQLite may return timezone-naive datetimes.
     if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+        expires_at = expires_at.replace(tzinfo=UTC)
 
     if expires_at <= now:
         return None
@@ -85,7 +84,7 @@ def revoke_session(
     if session is None:
         return False
 
-    session.revoked_at = datetime.now(timezone.utc)
+    session.revoked_at = datetime.now(UTC)
     db.commit()
 
     return True

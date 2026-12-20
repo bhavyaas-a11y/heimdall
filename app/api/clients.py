@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db, require_admin
 from app.services.client_service import register_client
 
-
 router = APIRouter(
     prefix="/admin/clients",
     tags=["Admin - OAuth Clients"],

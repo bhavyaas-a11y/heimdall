@@ -2,7 +2,6 @@ import time
 from collections import defaultdict, deque
 from threading import Lock
 
-
 MAX_ATTEMPTS = 5
 WINDOW_SECONDS = 300
 COOLDOWN_SECONDS = 300

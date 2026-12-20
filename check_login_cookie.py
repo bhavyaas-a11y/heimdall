@@ -1,4 +1,5 @@
 import getpass
+
 import httpx
 
 username = input("Username: ")

@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -30,7 +30,7 @@ def create_refresh_token(
 
     raw_token = generate_refresh_token()
     token_family = family_id or secrets.token_hex(32)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     record = RefreshToken(
         token_hash=hash_refresh_token(raw_token),
@@ -74,7 +74,7 @@ def rotate_refresh_token(
             db.rollback()
             return None
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         if record.is_used:
             db.query(RefreshToken).filter(
@@ -91,7 +91,7 @@ def rotate_refresh_token(
 
         # SQLite may return timezone-naive datetimes.
         if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
+            expires_at = expires_at.replace(tzinfo=UTC)
 
         if record.revoked_at is not None or expires_at <= now:
             db.rollback()
@@ -111,7 +111,7 @@ def rotate_refresh_token(
 
             if session_expires_at.tzinfo is None:
                 session_expires_at = session_expires_at.replace(
-                    tzinfo=timezone.utc
+                    tzinfo=UTC
                 )
 
             if session_expires_at <= now:
@@ -147,7 +147,7 @@ def rotate_refresh_token(
                     RefreshToken.family_id == latest_record.family_id,
                     RefreshToken.revoked_at.is_(None),
                 ).update(
-                    {RefreshToken.revoked_at: datetime.now(timezone.utc)},
+                    {RefreshToken.revoked_at: datetime.now(UTC)},
                     synchronize_session=False,
                 )
                 db.commit()
@@ -180,7 +180,7 @@ def revoke_refresh_token_family(
     db: Session,
     family_id: str,
 ) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     db.query(RefreshToken).filter(
         RefreshToken.family_id == family_id,
@@ -197,7 +197,7 @@ def revoke_refresh_tokens_for_session(
 ) -> None:
     """Revoke all active refresh tokens associated with a session."""
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     db.query(RefreshToken).filter(
         RefreshToken.session_id == session_id,

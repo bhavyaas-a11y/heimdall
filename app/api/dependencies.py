@@ -1,16 +1,15 @@
 
 import secrets
 from collections.abc import Generator
-from fastapi import Cookie
-from app.services.session_service import validate_session
-from app.models.user import User
-from fastapi import Depends, HTTPException, status
+
+from fastapi import Cookie, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.core.database import SessionLocal
-
+from app.models.user import User
+from app.services.session_service import validate_session
 
 security = HTTPBearer()
 

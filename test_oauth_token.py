@@ -1,14 +1,13 @@
 import base64
+import getpass
 import hashlib
 import secrets
-import getpass
 
 import httpx
 
-from app.core.security import verify_password
 from app.core.database import SessionLocal
+from app.core.security import verify_password
 from app.models.client import OAuthClient
-
 
 BASE_URL = "http://127.0.0.1:8000"
 CLIENT_ID = "B6nxrbADgWXZTyRybtG-3JalR25fCnn5"
@@ -75,7 +74,7 @@ def main():
             raise RuntimeError("Authorization failed.")
 
         location = authorize.headers["location"]
-        from urllib.parse import urlsplit, parse_qs
+        from urllib.parse import parse_qs, urlsplit
 
         code = parse_qs(urlsplit(location).query)["code"][0]
 

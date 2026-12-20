@@ -3,12 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.core.security import (
     hash_password,
-    verify_password,
     password_hasher,
+    verify_password,
 )
-
 from app.models.user import User
-
 
 # Used to perform password verification for unknown usernames.
 DUMMY_PASSWORD_HASH = password_hasher.hash(

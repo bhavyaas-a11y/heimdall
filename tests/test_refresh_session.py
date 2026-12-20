@@ -1,21 +1,19 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 import pytest
-
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
-from app.models.user import User
 from app.models.client import OAuthClient
-from app.models.session import UserSession
-
-from app.services.session_service import create_session, validate_session
+from app.models.session import UserSession  # noqa: F401
+from app.models.user import User
 from app.services.refresh_token_service import (
     create_refresh_token,
     rotate_refresh_token,
 )
+from app.services.session_service import create_session, validate_session
 
 
 @pytest.fixture
@@ -75,7 +73,7 @@ def test_revoked_session_cannot_rotate_refresh_token(db):
         session_id=active_session.id,
     )
 
-    active_session.revoked_at = datetime.now(timezone.utc)
+    active_session.revoked_at = datetime.now(UTC)
     db.commit()
 
     result = rotate_refresh_token(

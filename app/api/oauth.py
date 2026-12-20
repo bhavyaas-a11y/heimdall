@@ -3,35 +3,34 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import (
     APIRouter,
+    Cookie,
     Depends,
+    Form,
     HTTPException,
     Query,
-    Form,
     status,
 )
 from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db, get_current_user
-from app.services.session_service import validate_session
-from fastapi import Cookie
+from app.api.dependencies import get_current_user, get_db
 from app.models.client import OAuthClient
 from app.models.user import User
-from app.services.oauth_service import (
-    create_authorization_code,
-    consume_authorization_code,
-)
 from app.services.client_auth import authenticate_client
-from app.services.token_service import (
-    create_access_token,
-    create_id_token,
+from app.services.oauth_service import (
+    consume_authorization_code,
+    create_authorization_code,
 )
 from app.services.refresh_token_service import (
     create_refresh_token,
     rotate_refresh_token,
 )
-
+from app.services.session_service import validate_session
+from app.services.token_service import (
+    create_access_token,
+    create_id_token,
+)
 
 router = APIRouter(prefix="/oauth", tags=["OAuth 2.0"])
 
@@ -79,12 +78,11 @@ def authorize(
         detail="Unsupported scope requested.",
     )
 
-    if "openid" in requested_scopes:
-        if nonce is None or not nonce:
-            raise HTTPException(
-                status_code=400,
-                detail="Nonce is required for OpenID Connect.",
-            )
+    if "openid" in requested_scopes and not nonce:
+     raise HTTPException(
+        status_code=400,
+        detail="Nonce is required for OpenID Connect.",
+    )
 
     if client is None or not client.is_active:
         raise HTTPException(400, "Invalid OAuth client.")

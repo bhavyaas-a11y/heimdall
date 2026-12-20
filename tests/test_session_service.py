@@ -1,6 +1,5 @@
 
 import pytest
-
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -9,8 +8,8 @@ from app.core.database import Base
 from app.models.user import User
 from app.services.session_service import (
     create_session,
-    validate_session,
     revoke_session,
+    validate_session,
 )
 
 

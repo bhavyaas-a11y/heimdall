@@ -1,16 +1,15 @@
 import pytest
-
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.main import app
+import app.services.rate_limit_service as limiter
 from app.api.dependencies import get_db
 from app.core.database import Base
-from app.models.user import User
 from app.core.security import hash_password
-import app.services.rate_limit_service as limiter
+from app.main import app
+from app.models.user import User
 
 
 @pytest.fixture

@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-import secrets
-import hashlib
 import base64
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import jwt
 from cryptography.hazmat.primitives import serialization
@@ -33,7 +33,7 @@ def get_jwks() -> dict:
     )
 
     if not isinstance(public_key, rsa.RSAPublicKey):
-        raise ValueError("Expected an RSA public key.")
+     raise TypeError("Expected an RSA public key.")
 
     numbers = public_key.public_numbers()
 
@@ -67,7 +67,7 @@ def create_access_token(
     user_id: int,
     client_id: str,
 ) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     public_jwk = get_jwks()["keys"][0]
 
@@ -97,7 +97,7 @@ def create_id_token(
 ) -> str:
     """Create an OpenID Connect ID token."""
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     public_jwk = get_jwks()["keys"][0]
 

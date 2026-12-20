@@ -1,14 +1,13 @@
 
 import pytest
-
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
 from app.models.client import OAuthClient
-from app.services.client_service import register_client
 from app.services.client_auth import authenticate_client
+from app.services.client_service import register_client
 
 
 @pytest.fixture
