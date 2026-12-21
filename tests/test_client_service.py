@@ -106,3 +106,13 @@ def test_redirect_uri_with_backslash_rejected():
 def test_redirect_uri_with_credentials_rejected():
     with pytest.raises(ValueError):
         validate_redirect_uris(["https://user:pass@example.com/callback"])
+
+
+def test_invalid_redirect_uri_port_rejected():
+    with pytest.raises(ValueError):
+        validate_redirect_uris(["https://example.com:99999/callback"])
+
+
+def test_redirect_uri_without_hostname_rejected():
+    with pytest.raises(ValueError):
+        validate_redirect_uris(["https:///callback"])

@@ -12,6 +12,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, get_db
+from app.config import settings
 from app.models.user import User
 from app.schemas.user import UserLogin, UserRegister, UserResponse
 from app.services.rate_limit_service import (
@@ -106,7 +107,7 @@ def login(
         key="heimdall_session",
         value=session_token,
         httponly=True,
-        secure=False,
+        secure=settings.SECURE_COOKIES,
         samesite="lax",
         max_age=8 * 60 * 60,
         path="/",
@@ -145,7 +146,7 @@ def logout(
         key="heimdall_session",
         path="/",
         httponly=True,
-        secure=False,
+        secure=settings.SECURE_COOKIES,
         samesite="lax",
     )
 
