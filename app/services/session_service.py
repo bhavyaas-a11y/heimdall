@@ -1,8 +1,8 @@
-
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.session import UserSession
@@ -20,10 +20,8 @@ def create_session(
     user_id: int,
 ) -> str:
     """Create a session and return its raw token once."""
-
     token = secrets.token_urlsafe(32)
     token_hash = hash_session_token(token)
-
     now = datetime.now(UTC)
 
     session = UserSession(
@@ -48,7 +46,6 @@ def validate_session(
     token: str,
 ) -> UserSession | None:
     """Return the session if its token is valid and active."""
-
     token_hash = hash_session_token(token)
 
     session = (
@@ -63,7 +60,6 @@ def validate_session(
     now = datetime.now(UTC)
     expires_at = session.expires_at
 
-    # SQLite may return timezone-naive datetimes.
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=UTC)
 
@@ -77,14 +73,25 @@ def revoke_session(
     db: Session,
     token: str,
 ) -> bool:
-    """Revoke an active session."""
+    """Revoke an active session atomically."""
+    token_hash = hash_session_token(token)
+    now = datetime.now(UTC)
 
-    session = validate_session(db, token)
+    try:
+        result = db.execute(
+            update(UserSession)
+            .where(
+                UserSession.session_token_hash == token_hash,
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > now,
+            )
+            .values(revoked_at=now)
+            .execution_options(synchronize_session=False)
+        )
 
-    if session is None:
-        return False
+        db.commit()
+        return result.rowcount == 1
 
-    session.revoked_at = datetime.now(UTC)
-    db.commit()
-
-    return True
+    except Exception:
+        db.rollback()
+        raise

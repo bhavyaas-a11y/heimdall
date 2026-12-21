@@ -151,3 +151,20 @@ def test_session_expires_after_eight_hours(db):
         expires_at = expires_at.replace(tzinfo=UTC)
 
     assert expires_at - created_at == timedelta(hours=8)
+
+def test_revoke_expired_session(db):
+    user = create_test_user(db)
+    token = create_session(db, user.id)
+
+    session = (
+        db.query(UserSession)
+        .filter(
+            UserSession.session_token_hash == hash_session_token(token)
+        )
+        .first()
+    )
+
+    session.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    db.commit()
+
+    assert revoke_session(db, token) is False
