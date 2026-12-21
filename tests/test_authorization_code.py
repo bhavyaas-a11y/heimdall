@@ -15,6 +15,7 @@ from app.models.user import User
 from app.services.oauth_service import (
     consume_authorization_code,
     create_authorization_code,
+    verify_pkce,
 )
 
 
@@ -25,17 +26,13 @@ def db():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-
     TestingSessionLocal = sessionmaker(
         autocommit=False,
         autoflush=False,
         bind=engine,
     )
-
     Base.metadata.create_all(bind=engine)
-
     session = TestingSessionLocal()
-
     try:
         yield session
     finally:
@@ -51,7 +48,6 @@ def authorization_setup(db):
         email="test@example.com",
         password_hash="test-password-hash",
     )
-
     client = OAuthClient(
         client_id="test-client",
         client_secret_hash="test-secret-hash",
@@ -59,14 +55,12 @@ def authorization_setup(db):
         redirect_uris=["http://localhost:3000/callback"],
         is_active=True,
     )
-
     db.add_all([user, client])
     db.commit()
     db.refresh(user)
     db.refresh(client)
 
     verifier = "a" * 43
-
     challenge = base64.urlsafe_b64encode(
         hashlib.sha256(verifier.encode("ascii")).digest()
     ).decode("ascii").rstrip("=")
@@ -95,7 +89,6 @@ def test_authorization_code_is_stored_as_hash(
     db, authorization_setup
 ):
     code = authorization_setup["code"]
-
     code_hash = hashlib.sha256(
         code.encode("utf-8")
     ).hexdigest()
@@ -213,3 +206,125 @@ def test_wrong_pkce_verifier_is_rejected(
     )
 
     assert result is None
+
+
+def test_invalid_authorization_code_is_rejected(
+    db, authorization_setup
+):
+    data = authorization_setup
+
+    result = consume_authorization_code(
+        db=db,
+        code="invalid-authorization-code",
+        client_id=data["client"].client_id,
+        redirect_uri="http://localhost:3000/callback",
+        code_verifier=data["verifier"],
+    )
+
+    assert result is None
+
+
+def test_unsupported_pkce_method_is_rejected(
+    authorization_setup
+):
+    data = authorization_setup
+
+    result = verify_pkce(
+        code_verifier=data["verifier"],
+        code_challenge=data["challenge"],
+        method="plain",
+    )
+
+    assert result is False
+
+
+@pytest.mark.parametrize(
+    "verifier",
+    [
+        "a" * 42,
+        "a" * 129,
+        "a" * 42 + "!",
+    ],
+)
+def test_invalid_pkce_verifier_format_is_rejected(
+    authorization_setup, verifier
+):
+    data = authorization_setup
+
+    result = verify_pkce(
+        code_verifier=verifier,
+        code_challenge=data["challenge"],
+    )
+
+    assert result is False
+
+
+def test_failed_validation_does_not_consume_authorization_code(
+    db, authorization_setup
+):
+    data = authorization_setup
+
+    invalid_result = consume_authorization_code(
+        db=db,
+        code=data["code"],
+        client_id=data["client"].client_id,
+        redirect_uri="http://localhost:3000/callback",
+        code_verifier="b" * 43,
+    )
+
+    assert invalid_result is None
+
+    valid_result = consume_authorization_code(
+        db=db,
+        code=data["code"],
+        client_id=data["client"].client_id,
+        redirect_uri="http://localhost:3000/callback",
+        code_verifier=data["verifier"],
+    )
+
+    assert valid_result is not None
+
+
+def test_consumed_authorization_code_preserves_expected_data(
+    db, authorization_setup
+):
+    data = authorization_setup
+
+    result = consume_authorization_code(
+        db=db,
+        code=data["code"],
+        client_id=data["client"].client_id,
+        redirect_uri="http://localhost:3000/callback",
+        code_verifier=data["verifier"],
+    )
+
+    assert result is not None
+    assert result.user_id == data["user"].id
+    assert result.scope == "openid"
+    assert result.nonce == "test-nonce"
+    assert result.client_id == data["client"].client_id
+
+
+def test_authorization_code_expires_after_60_seconds(
+    db, authorization_setup
+):
+    data = authorization_setup
+
+    record = (
+        db.query(AuthorizationCode)
+        .filter(
+            AuthorizationCode.code_hash
+            == hashlib.sha256(
+                data["code"].encode("utf-8")
+            ).hexdigest()
+        )
+        .first()
+    )
+
+    assert record is not None
+
+    remaining = (
+        record.expires_at - record.created_at
+    ).total_seconds()
+
+    assert 59 <= remaining <= 60
