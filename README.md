@@ -72,3 +72,20 @@ Further work includes key rotation, distributed rate limiting, PostgreSQL suppor
 ## License
 
 To be decided.
+## Signing Key Setup
+
+Heimdall uses an RSA private key to sign JWTs and a corresponding public key to verify them.
+
+Expected files inside `keys/`:
+
+- `private.pem` — private signing key; never commit or share it.
+- `public.pem` — public verification key.
+
+To generate a new key pair:
+
+```bash
+mkdir -p keys
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/private.pem
+openssl pkey -in keys/private.pem -pubout -out keys/public.pem
+chmod 600 keys/private.pem
+chmod 644 keys/public.pem
