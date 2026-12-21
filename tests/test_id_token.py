@@ -1,4 +1,9 @@
+
+import time
+
 import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.services.token_service import (
     ALGORITHM,
@@ -41,8 +46,6 @@ def test_create_id_token():
 
 
 def test_expired_id_token_is_rejected():
-    import time
-
     now = int(time.time())
 
     payload = {
@@ -62,7 +65,7 @@ def test_expired_id_token_is_rejected():
         headers={"typ": "JWT"},
     )
 
-    try:
+    with pytest.raises(jwt.ExpiredSignatureError):
         jwt.decode(
             token,
             load_public_key(),
@@ -70,13 +73,9 @@ def test_expired_id_token_is_rejected():
             audience="test-client",
             issuer=ISSUER,
         )
-        assert False, "Expired ID token was accepted"
-    except jwt.ExpiredSignatureError:
-        assert True
-def test_invalid_id_token_signature_is_rejected():
-    import pytest
-    from cryptography.hazmat.primitives.asymmetric import rsa
 
+
+def test_invalid_id_token_signature_is_rejected():
     wrong_private_key = rsa.generate_private_key(
         public_exponent=65537,
         key_size=2048,
@@ -86,8 +85,8 @@ def test_invalid_id_token_signature_is_rejected():
         "iss": ISSUER,
         "sub": "123",
         "aud": "test-client",
-        "iat": 1800000000,
-        "exp": 1800003600,
+        "iat": int(time.time()) - 120,
+        "exp": int(time.time()) + 3600,
         "jti": "invalid-signature-test",
         "nonce": "test-nonce",
     }
@@ -107,59 +106,59 @@ def test_invalid_id_token_signature_is_rejected():
             audience="test-client",
             issuer=ISSUER,
         )
-    def test_wrong_issuer_id_token_is_rejected():
-        import pytest
 
-        payload = {
-            "iss": "https://wrong-issuer.example.com",
-            "sub": "123",
-            "aud": "test-client",
-            "iat": 1800000000,
-            "exp": 1800003600,
-            "jti": "wrong-issuer-test",
-            "nonce": "test-nonce",
-        }
 
-        token = jwt.encode(
-            payload,
-            load_private_key(),
-            algorithm=ALGORITHM,
-            headers={"typ": "JWT"},
+def test_wrong_issuer_id_token_is_rejected():
+    payload = {
+        "iss": "https://wrong-issuer.example.com",
+        "sub": "123",
+        "aud": "test-client",
+        "iat": int(time.time()) - 120,
+        "exp": int(time.time()) + 3600,
+        "jti": "wrong-issuer-test",
+        "nonce": "test-nonce",
+    }
+
+    token = jwt.encode(
+        payload,
+        load_private_key(),
+        algorithm=ALGORITHM,
+        headers={"typ": "JWT"},
+    )
+
+    with pytest.raises(jwt.InvalidIssuerError):
+        jwt.decode(
+            token,
+            load_public_key(),
+            algorithms=[ALGORITHM],
+            audience="test-client",
+            issuer=ISSUER,
         )
 
-        with pytest.raises(jwt.InvalidIssuerError):
-            jwt.decode(
-                token,
-                load_public_key(),
-                algorithms=[ALGORITHM],
-                audience="test-client",
-                issuer=ISSUER,
-            )
-    def test_wrong_audience_id_token_is_rejected():
-        import pytest
 
-        payload = {
-            "iss": ISSUER,
-            "sub": "123",
-            "aud": "different-client",
-            "iat": 1800000000,
-            "exp": 1800003600,
-            "jti": "wrong-audience-test",
-            "nonce": "test-nonce",
-        }
+def test_wrong_audience_id_token_is_rejected():
+    payload = {
+        "iss": ISSUER,
+        "sub": "123",
+        "aud": "different-client",
+        "iat": int(time.time()) - 120,
+        "exp": int(time.time()) + 3600,
+        "jti": "wrong-audience-test",
+        "nonce": "test-nonce",
+    }
 
-        token = jwt.encode(
-            payload,
-            load_private_key(),
-            algorithm=ALGORITHM,
-            headers={"typ": "JWT"},
+    token = jwt.encode(
+        payload,
+        load_private_key(),
+        algorithm=ALGORITHM,
+        headers={"typ": "JWT"},
+    )
+
+    with pytest.raises(jwt.InvalidAudienceError):
+        jwt.decode(
+            token,
+            load_public_key(),
+            algorithms=[ALGORITHM],
+            audience="test-client",
+            issuer=ISSUER,
         )
-
-        with pytest.raises(jwt.InvalidAudienceError):
-            jwt.decode(
-                token,
-                load_public_key(),
-                algorithms=[ALGORITHM],
-                audience="test-client",
-                issuer=ISSUER,
-            )
