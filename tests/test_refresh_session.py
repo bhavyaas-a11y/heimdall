@@ -146,3 +146,153 @@ def test_reused_refresh_token_revokes_entire_family(db):
         )
 
         assert replacement_result is None
+
+
+def _create_refresh_test_user_and_client(db, suffix):
+    user = User(
+        username=f"refresh_user_{suffix}",
+        email=f"refresh_{suffix}@example.com",
+        password_hash="dummy_hash",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    client = OAuthClient(
+        client_id=f"refresh-client-{suffix}",
+        client_secret_hash="dummy_hash",
+        client_name=f"Refresh Client {suffix}",
+        redirect_uris=["http://localhost:3000/callback"],
+        is_active=True,
+    )
+    db.add(client)
+    db.commit()
+
+    return user, client
+
+
+def test_expired_refresh_token_is_rejected(db):
+    from app.models.refresh_token import RefreshToken
+
+    user, client = _create_refresh_test_user_and_client(db, "expired")
+
+    raw_token, _ = create_refresh_token(
+        db=db,
+        user_id=user.id,
+        client_id=client.client_id,
+    )
+
+    from app.services.refresh_token_service import hash_refresh_token
+
+    record = (
+        db.query(RefreshToken)
+        .filter(
+            RefreshToken.token_hash == hash_refresh_token(raw_token)
+        )
+        .first()
+    )
+
+    record.expires_at = datetime(2000, 1, 1, tzinfo=UTC)
+    db.commit()
+
+    result = rotate_refresh_token(
+        db=db,
+        raw_token=raw_token,
+        client_id=client.client_id,
+    )
+
+    assert result is None
+
+
+def test_revoked_refresh_token_is_rejected(db):
+    from app.models.refresh_token import RefreshToken
+
+    user, client = _create_refresh_test_user_and_client(db, "revoked")
+
+    raw_token, _ = create_refresh_token(
+        db=db,
+        user_id=user.id,
+        client_id=client.client_id,
+    )
+
+    record = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.family_id.is_not(None))
+        .order_by(RefreshToken.id.desc())
+        .first()
+    )
+
+    record.revoked_at = datetime.now(UTC)
+    db.commit()
+
+    result = rotate_refresh_token(
+        db=db,
+        raw_token=raw_token,
+        client_id=client.client_id,
+    )
+
+    assert result is None
+
+
+def test_wrong_client_cannot_rotate_refresh_token(db):
+    user, client = _create_refresh_test_user_and_client(db, "wrong_client")
+
+    raw_token, _ = create_refresh_token(
+        db=db,
+        user_id=user.id,
+        client_id=client.client_id,
+    )
+
+    result = rotate_refresh_token(
+        db=db,
+        raw_token=raw_token,
+        client_id="another-client",
+    )
+
+    assert result is None
+
+
+def test_replacement_preserves_family_and_session(db):
+    from app.models.refresh_token import RefreshToken
+
+    user, client = _create_refresh_test_user_and_client(db, "family")
+
+    session_token = create_session(db, user.id)
+    active_session = validate_session(db, session_token)
+    assert active_session is not None
+
+    original_token, family_id = create_refresh_token(
+        db=db,
+        user_id=user.id,
+        client_id=client.client_id,
+        session_id=active_session.id,
+    )
+
+    rotated = rotate_refresh_token(
+        db=db,
+        raw_token=original_token,
+        client_id=client.client_id,
+    )
+
+    assert rotated is not None
+    _replacement_token, returned_user_id = rotated
+
+    assert returned_user_id == user.id
+
+    tokens = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.family_id == family_id)
+        .all()
+    )
+
+    assert len(tokens) == 2
+
+    original = next(token for token in tokens if token.is_used)
+    replacement = next(token for token in tokens if not token.is_used)
+
+    assert original.session_id == active_session.id
+    assert replacement.session_id == active_session.id
+    assert replacement.client_id == client.client_id
+    assert replacement.user_id == user.id
+    assert replacement.family_id == family_id
