@@ -1,4 +1,5 @@
 import re
+from datetime import UTC, datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import (
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, get_db
 from app.models.client import OAuthClient
+from app.models.session import UserSession
 from app.models.user import User
 from app.services.client_auth import authenticate_client
 from app.services.oauth_service import (
@@ -201,6 +203,34 @@ def exchange_token(
         )
 
         if user is None or not user.is_active:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or expired authorization code.",
+            )
+
+        active_session = (
+            db.query(UserSession)
+            .filter(UserSession.id == authorization_code.session_id)
+            .first()
+        )
+
+        if active_session is None or active_session.user_id != user.id:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or expired authorization code.",
+            )
+
+        if active_session.revoked_at is not None:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or expired authorization code.",
+            )
+
+        expires_at = active_session.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+
+        if expires_at <= datetime.now(UTC):
             raise HTTPException(
                 status_code=400,
                 detail="Invalid or expired authorization code.",
