@@ -66,6 +66,7 @@ def get_jwks() -> dict:
 def create_access_token(
     user_id: int,
     client_id: str,
+    scope: str | None = None,
 ) -> str:
     now = datetime.now(UTC)
 
@@ -75,6 +76,7 @@ def create_access_token(
         "iss": ISSUER,
         "sub": str(user_id),
         "aud": client_id,
+        **({"scope": scope} if scope else {}),
         "iat": now,
         "exp": now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
         "jti": secrets.token_urlsafe(16),

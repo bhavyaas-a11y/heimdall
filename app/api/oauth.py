@@ -175,6 +175,8 @@ def exchange_token(
     if client is None:
         raise auth_error
 
+    granted_scope = None
+
     if grant_type == "authorization_code":
         if not code or not redirect_uri or not code_verifier:
             raise HTTPException(
@@ -236,6 +238,8 @@ def exchange_token(
                 detail="Invalid or expired authorization code.",
             )
 
+        granted_scope = authorization_code.scope
+
         raw_refresh_token, _ = create_refresh_token(
             db=db,
             user_id=user.id,
@@ -295,6 +299,8 @@ def exchange_token(
         "expires_in": 900,
         "refresh_token": raw_refresh_token,
     }
+    if granted_scope:
+        response["scope"] = granted_scope
 
     if (
         grant_type == "authorization_code"
