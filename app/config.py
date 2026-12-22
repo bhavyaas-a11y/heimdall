@@ -4,6 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     APP_NAME: str = "Heimdall"
     APP_ENV: str = "development"
+
+    ISSUER: str = "http://localhost:8000"
     DATABASE_URL: str = "sqlite:///./heimdall.db"
     ADMIN_API_KEY: str = ""
     SECURE_COOKIES: bool = False

@@ -14,7 +14,9 @@ PUBLIC_KEY_PATH = KEY_DIR / "public.pem"
 
 ALGORITHM = "RS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 15
-ISSUER = "http://localhost:8000"
+from app.config import settings
+
+ISSUER = settings.ISSUER
 
 
 def load_private_key() -> str:
