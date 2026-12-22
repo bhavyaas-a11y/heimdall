@@ -9,10 +9,12 @@ from app.api.jwks import router as jwks_router
 from app.api.oauth import router as oauth_router
 from app.core.database import Base, engine
 from app.models import OAuthClient, User  # noqa: F401
+from app.services.token_service import validate_signing_keys
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_signing_keys()
     Base.metadata.create_all(bind=engine)
     yield
 

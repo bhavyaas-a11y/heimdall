@@ -25,6 +25,27 @@ def load_public_key() -> str:
     return PUBLIC_KEY_PATH.read_text()
 
 
+def validate_signing_keys() -> None:
+    """Validate that the configured RSA signing keys form a matching pair."""
+    if not PRIVATE_KEY_PATH.is_file() or not PUBLIC_KEY_PATH.is_file():
+        raise RuntimeError("Signing key files are missing. See README key setup.")
+
+    private_key = serialization.load_pem_private_key(
+        load_private_key().encode("utf-8"),
+        password=None,
+    )
+    public_key = serialization.load_pem_public_key(
+        load_public_key().encode("utf-8")
+    )
+
+    if not isinstance(private_key, rsa.RSAPrivateKey):
+        raise TypeError("The signing private key must be RSA.")
+    if not isinstance(public_key, rsa.RSAPublicKey):
+        raise TypeError("The signing public key must be RSA.")
+    if private_key.public_key().public_numbers() != public_key.public_numbers():
+        raise RuntimeError("The signing private and public keys do not match.")
+
+
 def get_jwks() -> dict:
     """Return the public RSA key in JWKS format."""
 
