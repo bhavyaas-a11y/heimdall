@@ -54,6 +54,10 @@ class RefreshToken(Base):
         nullable=True,
         index=True,
     )
+    scope: Mapped[str | None] = mapped_column(
+        String(512),
+        nullable=True,
+    )
 
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

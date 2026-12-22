@@ -241,6 +241,7 @@ def exchange_token(
             user_id=user.id,
             client_id=client.client_id,
             session_id=authorization_code.session_id,
+            scope=authorization_code.scope,
         )
 
     elif grant_type == "refresh_token":
@@ -254,6 +255,7 @@ def exchange_token(
             db=db,
             raw_token=refresh_token,
             client_id=client.client_id,
+            include_scope=True,
         )
 
         if rotated is None:
@@ -262,7 +264,7 @@ def exchange_token(
                 detail="Invalid or expired refresh token.",
             )
 
-        raw_refresh_token, user_id = rotated
+        raw_refresh_token, user_id, _refresh_scope = rotated
 
         user = (
             db.query(User)

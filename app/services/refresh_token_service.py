@@ -25,6 +25,7 @@ def create_refresh_token(
     client_id: str,
     family_id: str | None = None,
     session_id: int | None = None,
+    scope: str | None = None,
 ) -> tuple[str, str]:
     """Create a refresh token and return its raw value and family ID."""
 
@@ -56,8 +57,9 @@ def rotate_refresh_token(
     db: Session,
     raw_token: str,
     client_id: str,
+    include_scope: bool = False,
 
-) -> tuple[str, int] | None:
+) -> tuple[str, int] | tuple[str, int, str | None] | None:
     """Consume a refresh token and issue its replacement atomically."""
 
     token_hash = hash_refresh_token(raw_token)
@@ -162,6 +164,7 @@ def rotate_refresh_token(
             user_id=record.user_id,
             client_id=record.client_id,
             session_id=record.session_id,
+            scope=record.scope,
             expires_at=now + timedelta(days=REFRESH_TOKEN_LIFETIME_DAYS),
             is_used=False,
         )
@@ -169,8 +172,10 @@ def rotate_refresh_token(
         db.add(replacement)
         db.commit()
 
-        return new_raw_token, record.user_id
+        if include_scope:
+          return new_raw_token, record.user_id, record.scope
 
+        return new_raw_token, record.user_id
     except Exception:
         db.rollback()
         raise
