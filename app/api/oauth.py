@@ -268,7 +268,7 @@ def exchange_token(
                 detail="Invalid or expired refresh token.",
             )
 
-        raw_refresh_token, user_id, _refresh_scope = rotated
+        raw_refresh_token, user_id, granted_scope = rotated
 
         user = (
             db.query(User)
@@ -291,6 +291,7 @@ def exchange_token(
     access_token = create_access_token(
         user_id=user.id,
         client_id=client.client_id,
+        scope=granted_scope,
     )
 
     response = {
