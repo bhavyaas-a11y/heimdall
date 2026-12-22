@@ -296,3 +296,48 @@ def test_replacement_preserves_family_and_session(db):
     assert replacement.client_id == client.client_id
     assert replacement.user_id == user.id
     assert replacement.family_id == family_id
+
+
+def test_refresh_token_scope_is_preserved_during_rotation(db):
+    from app.models.refresh_token import RefreshToken
+    from app.services.refresh_token_service import hash_refresh_token
+
+    user, client = _create_refresh_test_user_and_client(db, "scope")
+
+    raw_token, family_id = create_refresh_token(
+        db=db,
+        user_id=user.id,
+        client_id=client.client_id,
+        scope="openid",
+    )
+
+    original = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.token_hash == hash_refresh_token(raw_token))
+        .first()
+    )
+    assert original.scope == "openid"
+
+    rotated = rotate_refresh_token(
+        db=db,
+        raw_token=raw_token,
+        client_id=client.client_id,
+        include_scope=True,
+    )
+
+    assert rotated is not None
+    replacement_token, returned_user_id, returned_scope = rotated
+    assert returned_user_id == user.id
+    assert returned_scope == "openid"
+
+    replacement = (
+        db.query(RefreshToken)
+        .filter(
+            RefreshToken.token_hash
+            == hash_refresh_token(replacement_token)
+        )
+        .first()
+    )
+    assert replacement is not None
+    assert replacement.family_id == family_id
+    assert replacement.scope == "openid"

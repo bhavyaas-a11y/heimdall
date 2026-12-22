@@ -39,6 +39,7 @@ def create_refresh_token(
         user_id=user_id,
         client_id=client_id,
         session_id=session_id,
+        scope=scope,
         expires_at=now + timedelta(days=REFRESH_TOKEN_LIFETIME_DAYS),
         is_used=False,
     )
