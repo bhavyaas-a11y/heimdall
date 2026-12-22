@@ -50,6 +50,7 @@ def verify_access_token(
             audience=expected_audience,
             issuer=ISSUER,
             options={
+                "verify_iat": True,
                 "require": [
                     "iss",
                     "sub",

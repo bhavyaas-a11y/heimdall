@@ -90,3 +90,14 @@ def test_wrong_token_type_is_rejected():
 
     with pytest.raises(TokenValidationError):
         verify_access_token(token, "test-client")
+
+def test_invalid_iat_is_rejected():
+    token = make_token(iat="not-a-timestamp")
+    with pytest.raises(TokenValidationError):
+        verify_access_token(token, "test-client")
+
+
+def test_future_iat_is_rejected():
+    token = make_token(iat=int(time.time()) + 3600)
+    with pytest.raises(TokenValidationError):
+        verify_access_token(token, "test-client")
