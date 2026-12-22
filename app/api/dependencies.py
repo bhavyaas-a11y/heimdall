@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.core.database import SessionLocal
 from app.models.user import User
+from app.services.jwt_service import TokenValidationError, verify_access_token
 from app.services.session_service import validate_session
 
 security = HTTPBearer()
@@ -80,3 +81,37 @@ def get_current_user(
         )
 
     return user
+
+
+def require_access_token(expected_audience: str):
+    """Create a dependency that authenticates OAuth Bearer access tokens."""
+
+    def dependency(
+        credentials: HTTPAuthorizationCredentials = Depends(security),
+        db: Session = Depends(get_db),
+    ) -> User:
+        try:
+            claims = verify_access_token(
+                credentials.credentials,
+                expected_audience,
+            )
+            user_id = int(claims["sub"])
+        except (TokenValidationError, KeyError, TypeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired access token.",
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from None
+
+        user = db.query(User).filter(User.id == user_id).first()
+
+        if user is None or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or inactive user.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        return user
+
+    return dependency
