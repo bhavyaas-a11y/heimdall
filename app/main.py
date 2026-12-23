@@ -9,13 +9,46 @@ from app.api.jwks import router as jwks_router
 from app.api.oauth import router as oauth_router
 from app.core.database import Base, engine
 from app.models import OAuthClient, User  # noqa: F401
+from app.core.security import hash_password
 from app.services.token_service import validate_signing_keys
+
+PLAYGROUND_CLIENT_ID = "heimdall-playground"
+PLAYGROUND_CLIENT_SECRET = "heimdall-playground-demo-client-secret-v1"
+PLAYGROUND_REDIRECT_URI = "https://heimdall-playground-1.onrender.com/callback"
+
+
+def ensure_playground_client():
+    from app.core.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        client = db.query(OAuthClient).filter(
+            OAuthClient.client_id == PLAYGROUND_CLIENT_ID
+        ).first()
+        if client is None:
+            client = OAuthClient(
+                client_id=PLAYGROUND_CLIENT_ID,
+                client_secret_hash=hash_password(PLAYGROUND_CLIENT_SECRET),
+                client_name="Heimdall Playground",
+                redirect_uris=[PLAYGROUND_REDIRECT_URI],
+                is_active=True,
+            )
+            db.add(client)
+        else:
+            client.client_secret_hash = hash_password(PLAYGROUND_CLIENT_SECRET)
+            client.client_name = "Heimdall Playground"
+            client.redirect_uris = [PLAYGROUND_REDIRECT_URI]
+            client.is_active = True
+        db.commit()
+    finally:
+        db.close()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_signing_keys()
     Base.metadata.create_all(bind=engine)
+    ensure_playground_client()
     yield
 
 
