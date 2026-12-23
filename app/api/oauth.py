@@ -51,10 +51,25 @@ def authorize(
     state: str | None = Query(default=None, max_length=512),
     scope: str = Query(default="", max_length=512),
     nonce: str | None = Query(default=None, max_length=255),
+    prompt: str | None = Query(default=None, max_length=32),
     db: Session = Depends(get_db),
     heimdall_session: str | None = Cookie(default=None),
 ):
     """Authorize a client and issue a short-lived PKCE-bound code."""
+    if prompt not in (None, "login"):
+        raise HTTPException(status_code=400, detail="Unsupported prompt value.")
+
+    if prompt == "login":
+        return_params = [
+            (key, value)
+            for key, value in parse_qsl(request.url.query, keep_blank_values=True)
+            if key != "prompt"
+        ]
+        return_to = request.url.path
+        if return_params:
+            return_to += "?" + urlencode(return_params)
+        login_url = "/auth/browser-login?return_to=" + quote(return_to, safe="")
+        return RedirectResponse(url=login_url, status_code=303)
     if not heimdall_session:
         return_to = request.url.path
         if request.url.query:
