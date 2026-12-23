@@ -1,14 +1,17 @@
-
+from html import escape
+from urllib.parse import urlsplit
 
 from fastapi import (
     APIRouter,
     Cookie,
     Depends,
+    Form,
     HTTPException,
     Request,
     Response,
     status,
 )
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, get_db
@@ -153,3 +156,92 @@ def logout(
     return {
         "message": "Logout successful"
     }
+def validate_return_to(return_to: str) -> bool:
+    parsed = urlsplit(return_to)
+    return (
+        not parsed.scheme
+        and not parsed.netloc
+        and parsed.path == "/oauth/authorize"
+        and bool(parsed.query)
+    )
+
+
+def login_page(return_to: str, error: str = "") -> HTMLResponse:
+    safe_return_to = escape(return_to, quote=True)
+    safe_error = escape(error)
+
+    return HTMLResponse(
+        f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Sign in - Heimdall</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+        </head>
+        <body style="font-family:Arial;max-width:400px;margin:80px auto;padding:20px;">
+            <h1>Sign in to Heimdall</h1>
+            <p>{safe_error}</p>
+            <form method="post" action="/auth/browser-login">
+                <input type="hidden" name="return_to" value="{safe_return_to}">
+                <label>Username</label><br>
+                <input name="username" required style="width:100%;padding:10px;margin:8px 0;"><br>
+                <label>Password</label><br>
+                <input name="password" type="password" required style="width:100%;padding:10px;margin:8px 0;"><br>
+                <button type="submit" style="padding:10px 20px;">Sign in</button>
+            </form>
+        </body>
+        </html>
+        """
+    )
+
+
+@router.get("/browser-login", response_class=HTMLResponse)
+def browser_login(return_to: str):
+    if not validate_return_to(return_to):
+        raise HTTPException(status_code=400, detail="Invalid return destination.")
+
+    return login_page(return_to)
+
+
+@router.post("/browser-login")
+def browser_login_submit(
+    http_request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+    return_to: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    if not validate_return_to(return_to):
+        raise HTTPException(status_code=400, detail="Invalid return destination.")
+
+    ip_address = (
+        http_request.client.host if http_request.client else "unknown"
+    )
+
+    if is_login_blocked(username, ip_address):
+        return login_page(return_to, "Too many attempts. Please try again later.")
+
+    user = authenticate_user(
+        db,
+        username=username.strip(),
+        password=password,
+    )
+
+    if user is None:
+        record_failed_login(username, ip_address)
+        return login_page(return_to, "Invalid username or password.")
+
+    clear_login_attempts(username)
+
+    create_session(db, user)
+
+    response = RedirectResponse(url=return_to, status_code=303)
+    response.set_cookie(
+        key="heimdall_session",
+        value=create_session(db, user),
+        httponly=True,
+        secure=settings.SECURE_COOKIES,
+        samesite="lax",
+        max_age=8 * 60 * 60,
+    )
+    return response

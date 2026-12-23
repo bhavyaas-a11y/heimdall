@@ -1,6 +1,6 @@
 import re
 from datetime import UTC, datetime
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from fastapi import (
     APIRouter,
@@ -9,13 +9,14 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Request,
     status,
 )
 from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_current_user, get_db
+from app.api.dependencies import get_db
 from app.models.client import OAuthClient
 from app.models.session import UserSession
 from app.models.user import User
@@ -41,6 +42,7 @@ client_security = HTTPBasic(auto_error=False)
 
 @router.get("/authorize")
 def authorize(
+    request: Request,
     response_type: str = Query(default="code"),
     client_id: str = Query(min_length=1, max_length=128),
     redirect_uri: str = Query(min_length=1, max_length=2048),
@@ -50,19 +52,40 @@ def authorize(
     scope: str = Query(default="", max_length=512),
     nonce: str | None = Query(default=None, max_length=255),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
     heimdall_session: str | None = Cookie(default=None),
 ):
     """Authorize a client and issue a short-lived PKCE-bound code."""
     if not heimdall_session:
-        raise HTTPException(401, "Active login session required.")
+        return_to = request.url.path
+        if request.url.query:
+            return_to += "?" + request.url.query
+        login_url = "/auth/browser-login?return_to=" + quote(return_to, safe="")
+        return RedirectResponse(url=login_url, status_code=303)
 
     active_session = validate_session(db, heimdall_session)
 
-    if active_session is None or active_session.user_id != current_user.id:
-        raise HTTPException(401, "Invalid login session.")
+    if active_session is None:
+        return_to = request.url.path
+        if request.url.query:
+            return_to += "?" + request.url.query
+        login_url = "/auth/browser-login?return_to=" + quote(return_to, safe="")
+        return RedirectResponse(url=login_url, status_code=303)
+
+    current_user = (
+        db.query(User)
+        .filter(User.id == active_session.user_id)
+        .first()
+    )
+
+    if current_user is None or not current_user.is_active:
+        return_to = request.url.path
+        if request.url.query:
+            return_to += "?" + request.url.query
+        login_url = "/auth/browser-login?return_to=" + quote(return_to, safe="")
+        return RedirectResponse(url=login_url, status_code=303)
 
     session_id = active_session.id
+
     if response_type != "code":
         raise HTTPException(400, "Unsupported response type.")
 
@@ -71,20 +94,15 @@ def authorize(
         .filter(OAuthClient.client_id == client_id)
         .first()
     )
+
     requested_scopes = scope.split()
     supported_scopes = {"openid"}
 
     if not set(requested_scopes).issubset(supported_scopes):
-     raise HTTPException(
-        status_code=400,
-        detail="Unsupported scope requested.",
-    )
+        raise HTTPException(400, "Unsupported scope requested.")
 
     if "openid" in requested_scopes and not nonce:
-     raise HTTPException(
-        status_code=400,
-        detail="Nonce is required for OpenID Connect.",
-    )
+        raise HTTPException(400, "Nonce is required for OpenID Connect.")
 
     if client is None or not client.is_active:
         raise HTTPException(400, "Invalid OAuth client.")
@@ -99,7 +117,6 @@ def authorize(
         raise HTTPException(400, "Invalid PKCE code challenge.")
 
     parsed_uri = urlsplit(redirect_uri)
-
     existing_params = parse_qsl(
         parsed_uri.query,
         keep_blank_values=True,
@@ -119,15 +136,16 @@ def authorize(
         )
 
     code = create_authorization_code(
-    db=db,
-    client_id=client.client_id,
-    user_id=current_user.id,
-    redirect_uri=redirect_uri,
-    code_challenge=code_challenge,
-    session_id=session_id,
-    scope=scope,
-    nonce=nonce,
-)
+        db=db,
+        client_id=client.client_id,
+        user_id=current_user.id,
+        redirect_uri=redirect_uri,
+        code_challenge=code_challenge,
+        session_id=session_id,
+        scope=scope,
+        nonce=nonce,
+    )
+
     response_params = existing_params + [("code", code)]
 
     if state is not None:
