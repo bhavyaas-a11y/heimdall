@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import os
 import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -8,7 +9,12 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-KEY_DIR = Path(__file__).resolve().parents[2] / "keys"
+KEY_DIR = Path(
+    os.environ.get(
+        "HEIMDALL_KEY_DIR",
+        str(Path(__file__).resolve().parents[2] / "keys"),
+    )
+)
 PRIVATE_KEY_PATH = KEY_DIR / "private.pem"
 PUBLIC_KEY_PATH = KEY_DIR / "public.pem"
 
