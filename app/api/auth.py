@@ -156,6 +156,32 @@ def logout(
     return {
         "message": "Logout successful"
     }
+
+@router.get("/browser-logout")
+def browser_logout(
+    heimdall_session: str | None = Cookie(default=None),
+    db: Session = Depends(get_db),
+):
+    """End the Heimdall browser session and return to the Playground."""
+    if heimdall_session:
+        active_session = validate_session(db, heimdall_session)
+        if active_session is not None:
+            revoke_refresh_tokens_for_session(db, active_session.id)
+            revoke_session(db, heimdall_session)
+
+    response = RedirectResponse(
+        url="https://heimdall-playground-1.onrender.com/",
+        status_code=303,
+    )
+    response.delete_cookie(
+        key="heimdall_session",
+        path="/",
+        httponly=True,
+        secure=settings.SECURE_COOKIES,
+        samesite="lax",
+    )
+    return response
+
 def validate_return_to(return_to: str) -> bool:
     parsed = urlsplit(return_to)
     return (
