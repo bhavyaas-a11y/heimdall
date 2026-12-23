@@ -233,15 +233,16 @@ def browser_login_submit(
 
     clear_login_attempts(username)
 
-    create_session(db, user)
+    session_token = create_session(db=db, user_id=user.id)
 
     response = RedirectResponse(url=return_to, status_code=303)
     response.set_cookie(
         key="heimdall_session",
-        value=create_session(db, user),
+        value=session_token,
         httponly=True,
         secure=settings.SECURE_COOKIES,
         samesite="lax",
         max_age=8 * 60 * 60,
+        path="/",
     )
     return response
