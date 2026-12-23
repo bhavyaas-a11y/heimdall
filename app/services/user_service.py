@@ -1,4 +1,5 @@
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.security import (
@@ -23,13 +24,13 @@ def register_user(
 
     """Register a new user with a securely hashed password."""
 
-    username = username.strip()
+    username = username.strip().casefold()
     email = email.strip().lower()
 
     if not username:
         raise ValueError("Username cannot be empty.")
 
-    if db.query(User).filter(User.username == username).first():
+    if db.query(User).filter(func.lower(User.username) == username).first():
         raise ValueError("Username is already registered.")
 
     if db.query(User).filter(User.email == email).first():
@@ -63,7 +64,7 @@ def authenticate_user(
 
     user = (
         db.query(User)
-        .filter(User.username == username.strip())
+        .filter(func.lower(User.username) == username.strip().casefold())
         .first()
     )
 
